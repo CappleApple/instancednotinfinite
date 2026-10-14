@@ -31,3 +31,7 @@ repo/
 
 # Local architecture context
 /docs/CURRENT_STATE.md
+forge-1.20.1/run-*/
+forge-1.20.1/.gradle/
+/run-parity-*/
+forge-1.20.1/build-*.log

@@ -6,6 +6,8 @@ The idea is pretty simple: point the mod at a structure (or a structure tag), op
 
 It is built for Minecraft 1.21.1 on NeoForge and is mainly aimed at modpacks that already have structures they like but want to use them more like repeatable dungeons.
 
+The [Forge 1.20.1 port](forge-1.20.1/README.md) has a separate source tree and [parity verification record](forge-1.20.1/docs/PORT_PARITY.md).
+
 ## What it does
 
 - Creates a separate instance for each dungeon run.

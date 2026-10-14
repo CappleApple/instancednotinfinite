@@ -1,0 +1,45 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="CC BY-NC-SA 4.0 with Modpack/Server Exception"
+
+[[mods]]
+modId="instancednotinfinite"
+version="${version}"
+displayName="Instanced Not Infinite"
+logoFile="instancednotinfinite_logo.png"
+description='''Creates finite, temporary dungeon dimensions from structures and templates.'''
+
+[[dependencies.instancednotinfinite]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.10,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.instancednotinfinite]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.instancednotinfinite]]
+modId="jei"
+mandatory=false
+versionRange="[15,)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.instancednotinfinite]]
+modId="emi"
+mandatory=false
+versionRange="[1.1,)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.instancednotinfinite]]
+modId="jade"
+mandatory=false
+versionRange="[11,)"
+ordering="AFTER"
+side="CLIENT"

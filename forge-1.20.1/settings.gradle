@@ -1,0 +1,9 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net/'; content { includeGroupByRegex 'net\\.minecraftforge.*' } }
+        maven { url = 'https://repo.spongepowered.org/repository/maven-public/'; content { includeGroup 'org.spongepowered.mixin'; includeGroup 'org.spongepowered' } }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+rootProject.name = 'instanced-not-infinite-forge-1.20.1'

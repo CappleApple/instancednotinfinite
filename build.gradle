@@ -67,6 +67,18 @@ neoForge {
             client()
             // Keep interactive presentation QA isolated from the dedicated-server save/logs.
             gameDirectory = project.layout.projectDirectory.dir('run-client')
+            if (providers.gradleProperty('parityClient').isPresent()) {
+                gameDirectory = project.layout.projectDirectory.dir('run-parity-client')
+                systemProperty 'ini.clientParity', 'true'
+                jvmArgument '-Xmx1536M'
+                jvmArgument '-XX:ActiveProcessorCount=2'
+                programArgument '--mixin.config'
+                programArgument 'instancednotinfinite.parity.mixins.json'
+                programArgument '--width'
+                programArgument '960'
+                programArgument '--height'
+                programArgument '600'
+            }
             providers.gradleProperty('quickPlayServer').orNull?.with { address ->
                 programArgument '--quickPlayMultiplayer'
                 programArgument address
@@ -76,6 +88,14 @@ neoForge {
         server {
             server()
             programArgument '--nogui'
+        }
+
+        parityServer {
+            server()
+            gameDirectory = project.layout.projectDirectory.dir('run-parity-server')
+            programArgument '--nogui'
+            jvmArgument '-Xmx1536M'
+            jvmArgument '-XX:ActiveProcessorCount=2'
         }
 
         recipeValidationServer {
@@ -237,4 +257,35 @@ if (providers.gradleProperty('sableRuntimeJar').isPresent()) {
     providers.gradleProperty('compatRuntimeDir').orNull?.with { dir ->
         dependencies { localRuntime fileTree(dir: dir, include: '*.jar') }
     }
+}
+
+// Isolated QA clients always start muted and hidden, including on a fresh checkout.
+if (providers.gradleProperty('parityClient').isPresent()) {
+    def parityDirectory = layout.projectDirectory.dir('run-parity-client').asFile
+    def prepareParityClientOptions = tasks.register('prepareParityClientOptions') {
+        doLast {
+            def updateValues = { File target, Map values, String separator ->
+                target.parentFile.mkdirs()
+                def lines = target.exists() ? target.readLines('UTF-8') : []
+                values.each { key, value ->
+                    def pattern = ~/^\s*${java.util.regex.Pattern.quote(key.toString())}\s*${java.util.regex.Pattern.quote(separator)}.*/
+                    def index = lines.findIndexOf { it ==~ pattern }
+                    def setting = "${key}${separator}${value}"
+                    if (index < 0) lines.add(setting) else lines[index] = setting
+                }
+                target.setText(lines.join('\n') + '\n', 'UTF-8')
+            }
+            updateValues(new File(parityDirectory, 'config/fml.toml'), [
+                earlyWindowControl: 'false', earlyWindowProvider: '"dummyprovider"',
+                maxThreads: '2', versionCheck: 'false'
+            ], '=')
+            updateValues(new File(parityDirectory, 'options.txt'), [
+                soundCategory_master: '0.0', pauseOnLostFocus: 'false', fullscreen: 'false',
+                maxFps: '30', renderDistance: '4', simulationDistance: '5', guiScale: '2',
+                onboardAccessibility: 'false', skipMultiplayerWarning: 'true',
+                joinedFirstServer: 'true', enableVsync: 'false', tutorialStep: 'none'
+            ], ':')
+        }
+    }
+    tasks.matching { it.name == 'runClient' }.configureEach { dependsOn prepareParityClientOptions }
 }

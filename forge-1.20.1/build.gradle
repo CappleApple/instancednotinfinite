@@ -1,0 +1,256 @@
+plugins {
+    id 'java-library'
+    id 'net.minecraftforge.gradle' version '6.0.42'
+    id 'org.spongepowered.mixin' version '0.7.38'
+}
+
+version = '1.2'
+group = 'com.cappleapple.instancednotinfinite'
+base { archivesName = 'instancednotinfinite-1.20.1-forge' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+sourceSets {
+    testFixtures { compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath }
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    copyIdeResources = true
+    runs {
+        configureEach {
+            jvmArgs '-Xmx1536M', '-XX:ActiveProcessorCount=2'
+            workingDirectory project.file('run-server')
+            mods { instancednotinfinite { source sourceSets.main; source sourceSets.testFixtures } }
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+        }
+        client {
+            workingDirectory project.file(project.hasProperty('parityClient') ? 'run-parity-client' : 'run-client')
+            if (project.hasProperty('parityClient')) {
+                property 'ini.clientParity', 'true'
+                args '--mixin.config', 'instancednotinfinite.parity.mixins.json'
+            }
+            args '--width', '960', '--height', '600'
+            if (project.hasProperty('quickPlayServer')) { args '--quickPlayMultiplayer', project.property('quickPlayServer') }
+        }
+        server {
+            workingDirectory project.file(project.hasProperty('parityServer') ? 'run-parity-server' : 'run-server')
+            args '--nogui'
+        }
+        gameTestServer {
+            workingDirectory project.file('run-gametest')
+            property 'forge.enabledGameTestNamespaces', project.findProperty('gameTestNamespaces') ?: 'instancednotinfinite,minecraft,instancednotinfinite_integration'
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.blamejared.com'; content { includeGroup 'mezz.jei' } }
+    maven { url = 'https://maven.terraformersmc.com/releases'; content { includeGroup 'dev.emi' } }
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+}
+
+mixin { add sourceSets.main, 'instancednotinfinite.refmap.json'; config 'instancednotinfinite.mixins.json' }
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.10'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    implementation 'io.github.llamalad7:mixinextras-forge:0.3.6'
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.3.6'
+    annotationProcessor 'io.github.llamalad7:mixinextras-common:0.3.6'
+    jarJar('io.github.llamalad7:mixinextras-forge:[0.3.6,0.4)') { jarJar.pin(it, '0.3.6') }
+    compileOnly fg.deobf('mezz.jei:jei-1.20.1-common-api:15.56.0.205')
+    compileOnly fg.deobf('mezz.jei:jei-1.20.1-forge-api:15.56.0.205')
+    compileOnly fg.deobf('dev.emi:emi-forge:1.1.24+1.20.1:api')
+    compileOnly fg.deobf('maven.modrinth:jade:11.13.3+forge')
+    if (project.hasProperty('optionalRuntime') || project.hasProperty('jeiRuntime')) {
+        runtimeOnly fg.deobf('mezz.jei:jei-1.20.1-forge:15.56.0.205')
+    }
+    if (project.hasProperty('optionalRuntime') || project.hasProperty('emiRuntime')) {
+        runtimeOnly fg.deobf('dev.emi:emi-forge:1.1.24+1.20.1')
+    }
+    if (project.hasProperty('optionalRuntime') || project.hasProperty('jadeRuntime')) {
+        runtimeOnly fg.deobf('maven.modrinth:jade:11.13.3+forge')
+    }
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+}
+jarJar.enable()
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+    options.compilerArgs += ['-Xmaxerrs', '1000', '-Xlint:-removal']
+}
+test { useJUnitPlatform() }
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('META-INF/mods.toml') { expand version: project.version }
+}
+jar {
+    exclude '**/*GameTest*.class', '**/gametest/**'
+    from('THIRD_PARTY_LICENSES') { into 'META-INF/licenses' }
+    from('LICENSE') { into 'META-INF'; rename { 'LICENSE_instancednotinfinite' } }
+    manifest { attributes 'MixinConfigs': 'instancednotinfinite.mixins.json' }
+    finalizedBy 'reobfJar'
+}
+
+tasks.named('jarJar') {
+    exclude '**/*GameTest*.class', '**/gametest/**'
+    from('LICENSE') { into 'META-INF'; rename { 'LICENSE_instancednotinfinite' } }
+}
+
+def releaseJarFile = tasks.named('jarJar').flatMap { it.archiveFile }
+def verifyReleaseJarContents = tasks.register('verifyReleaseJarContents') {
+    group = 'verification'
+    description = 'Checks the installable Forge JAR, nested runtime, metadata, and fixture exclusions.'
+    dependsOn 'jarJar', 'reobfJarJar'
+    inputs.file(releaseJarFile)
+    inputs.files(sourceSets.testFixtures.resources)
+    doLast {
+        Set<String> fixtureResources = [] as Set
+        sourceSets.testFixtures.resources.srcDirs.each { root ->
+            fileTree(root).visit { details ->
+                if (!details.directory) fixtureResources.add(details.relativePath.pathString)
+            }
+        }
+        def zip = new java.util.zip.ZipFile(releaseJarFile.get().asFile)
+        try {
+            def names = zip.entries().collect { it.name }
+            def forbidden = names.findAll { name ->
+                name ==~ /data\/[^\/]+\/instanced_dungeons\/.*/ ||
+                name ==~ /data\/[^\/]+\/structures?\/.*/ ||
+                name.endsWith('.nbt') || name.endsWith('.md') ||
+                name.startsWith('docs/') || name.startsWith('config/') || name.startsWith('defaultconfigs/') ||
+                name.contains('/gametest/') || name.contains('GameTest') ||
+                name.startsWith('dev/ryanhcode/') || name.toLowerCase().contains('sable-companion') ||
+                name == 'META-INF/neoforge.mods.toml' || fixtureResources.contains(name)
+            }
+            if (!forbidden.empty) {
+                throw new GradleException("Release JAR contains test fixtures, documentation, generated config, or unsupported Sable content: ${forbidden}")
+            }
+            def required = [
+                'META-INF/mods.toml', 'META-INF/MANIFEST.MF', 'META-INF/LICENSE_instancednotinfinite',
+                'META-INF/jarjar/metadata.json', 'instancednotinfinite.mixins.json', 'instancednotinfinite.refmap.json',
+                'instancednotinfinite_logo.png', 'pack.mcmeta',
+                'assets/instancednotinfinite/textures/item/manifestation_catalyst.png',
+                'assets/instancednotinfinite/models/item/manifestation_catalyst.json',
+                'assets/instancednotinfinite/blockstates/manifestation_portal.json'
+            ]
+            required.each { name ->
+                if (zip.getEntry(name) == null) throw new GradleException("Release JAR is missing ${name}")
+            }
+            def bytes = { String name -> zip.getInputStream(zip.getEntry(name)).withCloseable { it.bytes } }
+            def text = { String name -> new String(bytes(name), java.nio.charset.StandardCharsets.UTF_8) }
+            def json = { String name -> new groovy.json.JsonSlurper().parseText(text(name)) }
+            if (!java.util.Arrays.equals(bytes('instancednotinfinite_logo.png'),
+                    bytes('assets/instancednotinfinite/textures/item/manifestation_catalyst.png'))) {
+                throw new GradleException('Packaged logo and catalyst placeholder artwork must match byte-for-byte')
+            }
+            def metadata = text('META-INF/mods.toml')
+            if (!metadata.contains('modLoader="javafml"') || !metadata.contains('loaderVersion="[47,)"') ||
+                    !metadata.contains('modId="instancednotinfinite"') || !metadata.contains("version=\"${project.version}\"") ||
+                    !metadata.contains('versionRange="[1.20.1]"') || !metadata.contains('versionRange="[47.4.10,)"') ||
+                    metadata.contains('${')) {
+                throw new GradleException('Packaged Forge metadata has wrong versions, loader, or unexpanded placeholders')
+            }
+            if (!text('META-INF/MANIFEST.MF').contains('MixinConfigs: instancednotinfinite.mixins.json') ||
+                    json('instancednotinfinite.mixins.json').compatibilityLevel != 'JAVA_17' ||
+                    json('instancednotinfinite.mixins.json').refmap != 'instancednotinfinite.refmap.json' ||
+                    json('instancednotinfinite.refmap.json').mappings.empty ||
+                    json('instancednotinfinite.refmap.json').data.searge.empty ||
+                    json('pack.mcmeta').pack.pack_format != 15) {
+                throw new GradleException('Packaged mixin manifest/refmap or Minecraft 1.20.1 resource metadata is invalid')
+            }
+            def verifyClass = { String name, byte[] content, boolean ownClass ->
+                new java.io.DataInputStream(new java.io.ByteArrayInputStream(content)).withCloseable { input ->
+                    if (input.readInt() != (int)0xCAFEBABE) throw new GradleException("Invalid class file ${name}")
+                    input.readUnsignedShort()
+                    int major = input.readUnsignedShort()
+                    if (major > 61 || (ownClass && major != 61)) {
+                        throw new GradleException("Class ${name} has Java class version ${major}; project classes require 61 and nested runtime must support Java 17")
+                    }
+                }
+            }
+            names.findAll { it.endsWith('.class') }.each { name -> verifyClass(name, bytes(name), true) }
+            def bundled = json('META-INF/jarjar/metadata.json').jars
+            if (bundled.size() != 1 || bundled[0].identifier.group != 'io.github.llamalad7' ||
+                    bundled[0].identifier.artifact != 'mixinextras-forge' || bundled[0].version.artifactVersion != '0.3.6') {
+                throw new GradleException('Release JAR must bundle exactly the pinned MixinExtras Forge runtime')
+            }
+            def nestedPath = bundled[0].path
+            if (zip.getEntry(nestedPath) == null) throw new GradleException("Missing nested dependency ${nestedPath}")
+            Map<String, byte[]> nestedContent = [:]
+            new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes(nestedPath))).withCloseable { nested ->
+                def entry
+                while ((entry = nested.nextEntry) != null) {
+                    if (!entry.directory) nestedContent[entry.name] = nested.readAllBytes()
+                    if (entry.name.endsWith('.class')) verifyClass("${nestedPath}!/${entry.name}", nestedContent[entry.name], false)
+                }
+            }
+            if (!nestedContent.containsKey('META-INF/mods.toml') ||
+                    !nestedContent.containsKey('com/llamalad7/mixinextras/platform/forge/MixinExtrasMod.class') ||
+                    !nestedContent.containsKey('META-INF/jarjar/metadata.json')) {
+                throw new GradleException('Nested MixinExtras JAR is missing its Forge metadata or entry point')
+            }
+            def commonMetadata = new groovy.json.JsonSlurper().parseText(
+                new String(nestedContent['META-INF/jarjar/metadata.json'], java.nio.charset.StandardCharsets.UTF_8)).jars
+            if (commonMetadata.size() != 1 || commonMetadata[0].identifier.artifact != 'MixinExtras' ||
+                    commonMetadata[0].version.artifactVersion != '0.3.6' || !nestedContent.containsKey(commonMetadata[0].path)) {
+                throw new GradleException('MixinExtras Forge runtime is missing its pinned common library')
+            }
+            boolean bootstrapFound = false
+            new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(nestedContent[commonMetadata[0].path])).withCloseable { common ->
+                def entry
+                while ((entry = common.nextEntry) != null) {
+                    if (entry.name == 'com/llamalad7/mixinextras/MixinExtrasBootstrap.class') bootstrapFound = true
+                    if (entry.name.endsWith('.class')) verifyClass("MixinExtras common!/${entry.name}", common.readAllBytes(), false)
+                }
+            }
+            if (!bootstrapFound) throw new GradleException('Nested MixinExtras common library is missing its bootstrap')
+            logger.lifecycle("Verified installable release JAR: ${releaseJarFile.get().asFile.name}")
+        } finally {
+            zip.close()
+        }
+    }
+}
+
+tasks.named('check').configure { dependsOn verifyReleaseJarContents }
+tasks.named('compileJava') {
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-refmap.json'))
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/instancednotinfinite.refmap.json'))
+    outputs.file(layout.buildDirectory.file('tmp/compileJava/compileJava-mappings.tsrg'))
+}
+
+// Isolated QA clients always start muted and hidden, including on a fresh checkout.
+if (providers.gradleProperty('parityClient').isPresent()) {
+    def parityDirectory = layout.projectDirectory.dir('run-parity-client').asFile
+    def prepareParityClientOptions = tasks.register('prepareParityClientOptions') {
+        doLast {
+            def updateValues = { File target, Map values, String separator ->
+                target.parentFile.mkdirs()
+                def lines = target.exists() ? target.readLines('UTF-8') : []
+                values.each { key, value ->
+                    def pattern = ~/^\s*${java.util.regex.Pattern.quote(key.toString())}\s*${java.util.regex.Pattern.quote(separator)}.*/
+                    def index = lines.findIndexOf { it ==~ pattern }
+                    def setting = "${key}${separator}${value}"
+                    if (index < 0) lines.add(setting) else lines[index] = setting
+                }
+                target.setText(lines.join('\n') + '\n', 'UTF-8')
+            }
+            updateValues(new File(parityDirectory, 'config/fml.toml'), [
+                earlyWindowControl: 'false', earlyWindowProvider: '"dummyprovider"',
+                maxThreads: '2', versionCheck: 'false'
+            ], '=')
+            updateValues(new File(parityDirectory, 'options.txt'), [
+                soundCategory_master: '0.0', pauseOnLostFocus: 'false', fullscreen: 'false',
+                maxFps: '30', renderDistance: '4', simulationDistance: '5', guiScale: '2',
+                onboardAccessibility: 'false', skipMultiplayerWarning: 'true',
+                joinedFirstServer: 'true', enableVsync: 'false', tutorialStep: 'none'
+            ], ':')
+        }
+    }
+    tasks.matching { it.name == 'runClient' }.configureEach { dependsOn prepareParityClientOptions }
+}
