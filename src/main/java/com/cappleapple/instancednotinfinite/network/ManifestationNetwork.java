@@ -29,7 +29,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 public final class ManifestationNetwork {
-    public static final String PROTOCOL_VERSION = "9";
+    public static final String PROTOCOL_VERSION = "10";
     private static final int BLOCKS_PER_PACKET = 2048;
     private static final Map<UUID, Set<UUID>> KNOWN = new HashMap<>();
 
@@ -49,6 +49,8 @@ public final class ManifestationNetwork {
         registrar.playToClient(ManifestationProgressPayload.TYPE, ManifestationProgressPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> com.cappleapple.instancednotinfinite.client.ClientPayloadHandler.handle(payload)));
         registrar.playToClient(ManifestationRemovePayload.TYPE, ManifestationRemovePayload.STREAM_CODEC,
+            (payload, context) -> context.enqueueWork(() -> com.cappleapple.instancednotinfinite.client.ClientPayloadHandler.handle(payload)));
+        registrar.playToClient(ObjectiveProgressPayload.TYPE, ObjectiveProgressPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> com.cappleapple.instancednotinfinite.client.ClientPayloadHandler.handle(payload)));
         registrar.playToClient(DungeonCatalogPayload.TYPE, DungeonCatalogPayload.STREAM_CODEC,
             (payload, context) -> context.enqueueWork(() -> com.cappleapple.instancednotinfinite.client.ClientPayloadHandler.handle(payload)));
@@ -262,6 +264,10 @@ public final class ManifestationNetwork {
 
     private static boolean canSend(ServerPlayer player, ResourceLocation payloadId) {
         return NetworkRegistry.hasChannel(player.connection, payloadId);
+    }
+
+    public static void sendObjective(ServerPlayer player, ObjectiveProgressPayload payload) {
+        send(player, payload);
     }
 
     private static void send(ServerPlayer player, CustomPacketPayload payload) {

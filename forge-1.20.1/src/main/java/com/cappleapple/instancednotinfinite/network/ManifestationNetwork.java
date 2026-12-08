@@ -30,7 +30,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import net.minecraftforge.network.NetworkRegistry;
 
 public final class ManifestationNetwork {
-    public static final String PROTOCOL_VERSION = "9";
+    public static final String PROTOCOL_VERSION = "10";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(InstancedNotInfinite.MOD_ID, "manifestation"),
         () -> PROTOCOL_VERSION, PROTOCOL_VERSION::equals, PROTOCOL_VERSION::equals);
@@ -59,6 +59,10 @@ public final class ManifestationNetwork {
             .add();
         CHANNEL.messageBuilder(DungeonCatalogPayload.class, 4, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(DungeonCatalogPayload::write).decoder(DungeonCatalogPayload::new)
+            .consumerMainThread((payload, context) -> com.cappleapple.instancednotinfinite.client.ClientPayloadHandler.handle(payload))
+            .add();
+        CHANNEL.messageBuilder(ObjectiveProgressPayload.class, 5, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(ObjectiveProgressPayload::write).decoder(ObjectiveProgressPayload::read)
             .consumerMainThread((payload, context) -> com.cappleapple.instancednotinfinite.client.ClientPayloadHandler.handle(payload))
             .add();
     }
@@ -268,6 +272,10 @@ public final class ManifestationNetwork {
     }
 
     public static void clear() { KNOWN.clear(); }
+
+    public static void sendObjective(ServerPlayer player, ObjectiveProgressPayload payload) {
+        send(player, payload);
+    }
 
     private static boolean canSend(ServerPlayer player) {
         return CHANNEL.isRemotePresent(player.connection.connection);

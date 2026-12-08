@@ -38,6 +38,7 @@ public final class ClientBootstrap {
         DistantHorizonsClientCompat.tick();
     }
     private static void loggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        ObjectiveHudOverlay.clear();
         ClientManifestationStore.clear();
         ClientAnimationTime.reset();
         ClientDungeonCatalog.clear();
@@ -51,6 +52,9 @@ public final class ClientBootstrap {
             ModContent.MANIFESTATION_PORTAL_BLOCK_ENTITY.get(), ManifestationPortalBlockEntityRenderer::new);
     }
     private static void registerGuiLayers(RegisterGuiOverlaysEvent event) {
+        event.registerAbove(
+            VanillaGuiOverlay.CROSSHAIR.id(), "dungeon_objective",
+            (forgeGui, gui, partialTick, width, height) -> ObjectiveHudOverlay.render(gui, partialTick));
         event.registerAbove(
             VanillaGuiOverlay.CROSSHAIR.id(), "portal_information",
             (forgeGui, gui, partialTick, width, height) -> PortalHudOverlay.render(gui, partialTick));

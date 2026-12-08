@@ -40,6 +40,7 @@ public final class ClientBootstrap {
         ClientManifestationStore.clear();
         ClientAnimationTime.reset();
         ClientDungeonCatalog.clear();
+        ObjectiveHudOverlay.clear();
         DistantHorizonsClientCompat.reset();
     }
     private static void reloadListeners(RegisterClientReloadListenersEvent event) {
@@ -55,5 +56,9 @@ public final class ClientBootstrap {
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
                 com.cappleapple.instancednotinfinite.InstancedNotInfinite.MOD_ID, "portal_information"),
             PortalHudOverlay::render);
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR,
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                com.cappleapple.instancednotinfinite.InstancedNotInfinite.MOD_ID, "dungeon_objective"),
+            ObjectiveHudOverlay::render);
     }
 }

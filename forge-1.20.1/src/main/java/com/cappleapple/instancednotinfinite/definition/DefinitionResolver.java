@@ -3,6 +3,7 @@ package com.cappleapple.instancednotinfinite.definition;
 import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -17,6 +18,7 @@ public final class DefinitionResolver {
         DungeonDefinition definition,
         long seed
     ) throws ResolutionException {
+        validateObjective(definition);
         ResourceLocation structureId = ResourceLocation.tryParse(definition.structure());
         if (structureId == null) {
             throw new ResolutionException("Invalid structure id " + definition.structure());
@@ -29,6 +31,7 @@ public final class DefinitionResolver {
     /** Template existence and NBT loading are validated by the background preparation step. */
     public static ResolvedDungeonDefinition resolveForPreparation(RegistryAccess access, DungeonDefinition definition, long seed)
         throws ResolutionException {
+        validateObjective(definition);
         ResourceLocation id = ResourceLocation.tryParse(definition.structure());
         if (id == null) throw new ResolutionException("Invalid structure id " + definition.structure());
         boolean worldgen = access.registryOrThrow(Registries.STRUCTURE).containsKey(id);
@@ -64,5 +67,15 @@ public final class DefinitionResolver {
             throw new ResolutionException("No worldgen structure or structure template exists at " + id);
         }
         return requested;
+    }
+
+    private static void validateObjective(DungeonDefinition definition) throws ResolutionException {
+        ObjectiveDefinition objective = definition.objective();
+        if (objective == null) return;
+        ResourceLocation id = new ResourceLocation(objective.target());
+        boolean known = objective.type() == ObjectiveDefinition.Type.DEFEAT_TARGET
+            ? BuiltInRegistries.ENTITY_TYPE.containsKey(id)
+            : BuiltInRegistries.ITEM.containsKey(id) && !id.equals(new ResourceLocation("minecraft:air"));
+        if (!known) throw new ResolutionException("Unknown objective target " + objective.target() + " for " + objective.type());
     }
 }

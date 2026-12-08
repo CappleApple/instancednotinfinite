@@ -2,5 +2,9 @@
   "item.instancednotinfinite.manifestation_catalyst": "Manifestation Catalyst",
   "item.instancednotinfinite.manifestation_catalyst.dungeon": "%s",
   "item.instancednotinfinite.manifestation_catalyst.structure_pool": "%s",
-  "block.instancednotinfinite.manifestation_portal": "Dungeon Portal"
+  "block.instancednotinfinite.manifestation_portal": "Dungeon Portal",
+  "instancednotinfinite.objective.defeat": "Defeat: %s",
+  "instancednotinfinite.objective.return": "Return: %s",
+  "instancednotinfinite.objective.complete": "Objective complete",
+  "instancednotinfinite.objective.progress": "%s / %s (shared)"
 }

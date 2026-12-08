@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "structure": "minecraft:igloo/top",
+  "structureKind": "template",
+  "biomes": ["minecraft:snowy_plains"],
+  "environment": {"type": "surface"},
+  "decoration": {"mode": "none"},
+  "allowNaturalMobSpawning": false,
+  "objective": {"type": "return_item", "target": "minecraft:diamond", "count": 3}
+}

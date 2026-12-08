@@ -9,6 +9,7 @@ public final class ClientConfig {
 
     public final ModConfigSpec.BooleanValue jadeIntegration;
     public final ModConfigSpec.BooleanValue builtInPortalTooltips;
+    public final ModConfigSpec.BooleanValue showDungeonPreviews;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -17,6 +18,13 @@ public final class ClientConfig {
     }
 
     private ClientConfig(ModConfigSpec.Builder builder) {
+        builder.push("items");
+        showDungeonPreviews = builder.comment(
+                "Show dungeon previews on catalyst items in inventories, hands, and the world.",
+                "Disable this to show the portal visual instead.")
+            .define("showDungeonPreviews", ProductionConfigDefaults.SHOW_DUNGEON_PREVIEWS);
+        builder.pop();
+
         builder.push("tooltips");
         jadeIntegration = builder.comment(
                 "Use Jade for dungeon loading and portal information when Jade is installed.",
@@ -30,6 +38,10 @@ public final class ClientConfig {
 
     public static boolean jadeIntegrationEnabled() {
         return configuredOrDefault(INSTANCE.jadeIntegration);
+    }
+
+    public static boolean dungeonPreviewsEnabled() {
+        return configuredOrDefault(INSTANCE.showDungeonPreviews);
     }
 
     public static boolean builtInPortalTooltipsEnabled() {

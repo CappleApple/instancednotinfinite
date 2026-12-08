@@ -1023,7 +1023,7 @@ public final class DungeonInstanceManager implements AutoCloseable {
             source.id(), source.formatVersion(), source.structure(), source.structureKind(), source.weight(), source.biomes(),
             source.height(), source.environment(), source.customEnvironment(), terrain, source.portal(), source.entry(), source.placement(),
             source.decoration(), source.allowNaturalMobSpawning() && ServerConfig.INSTANCE.allowNaturalMobSpawning.get(), source.reentry(),
-            source.resolveAdventureMode(ServerConfig.INSTANCE.adventureMode.get()));
+            source.resolveAdventureMode(ServerConfig.INSTANCE.adventureMode.get()), source.objective());
     }
 
     private static GenerationPlan withSafeEntry(

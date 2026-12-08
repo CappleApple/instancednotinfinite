@@ -86,6 +86,7 @@ public final class ParityClientObserver {
             + "\nposition=" + (client.player == null ? "none" : client.player.position())
             + "\nlook=" + (client.player == null ? "none" : client.player.getLookAngle()) + "\nmanifestations=" + observations
             + "\nheld=" + (client.player == null ? "none" : client.player.getMainHandItem())
+            + "\ndungeonPreviewsEnabled=" + com.cappleapple.instancednotinfinite.config.ClientConfig.dungeonPreviewsEnabled()
             + "\nmouseCaptured=" + client.mouseHandler.isMouseGrabbed() + "\nmasterVolume="
             + client.options.getSoundSourceVolume(SoundSource.MASTER)
             + "\nlastAction=" + lastAction + "\nlastActionResult=" + lastActionResult
@@ -101,6 +102,7 @@ public final class ParityClientObserver {
             + "\ncatalogPoolCatalysts=" + mapSize(ClientDungeonCatalog.class, "structurePools")
             + "\ncatalogPreviews=" + mapSize(ClientDungeonCatalog.class, "portalPreviews")
             + "\nloadedEndpointBlocks=" + (client.level == null ? 0 : ManifestationPortalBlockEntity.loadedIn(client.level).size())
+            + "\nobjective=" + objectiveObservation()
             + "\njadeTarget=" + JadeTargetBridge.current().map(target -> target.kind() + ":" + target.dungeonId()).orElse("none")
             + "\ndistantHorizonsSuppressed=" + DistantHorizonsClientCompat.shouldSuppress()
             + "\n" + gpuObservation() + "\n" + optionalObservation() + "\n";
@@ -108,6 +110,14 @@ public final class ParityClientObserver {
             Files.writeString(Path.of("parity-client-observation.txt"), text);
         } catch (java.io.IOException failure) {
             com.cappleapple.instancednotinfinite.InstancedNotInfinite.LOGGER.warn("Could not write parity observations", failure);
+        }
+    }
+
+    private static String objectiveObservation() {
+        try {
+            return String.valueOf(field(ObjectiveHudOverlay.class, null, "current"));
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            return failure.toString();
         }
     }
 
@@ -198,6 +208,17 @@ public final class ParityClientObserver {
                 }
                 case "connect", "reconnect" -> lastActionResult = reconnect(client);
                 case "search" -> lastActionResult = searchRecipeViewers();
+                case "previews-on", "previews-off" -> {
+                    var value = com.cappleapple.instancednotinfinite.config.ClientConfig.INSTANCE.showDungeonPreviews;
+                    value.set(lastAction.equals("previews-on"));
+                    value.save();
+                    lastActionResult = "items.showDungeonPreviews=" + value.get();
+                }
+                case "preview-screen" -> {
+                    if (client.player == null) throw new IllegalStateException("No client player");
+                    client.setScreen(new CatalystPreviewScreen());
+                    lastActionResult = "opened catalyst preview screen";
+                }
                 case "capture" -> {
                     captureScreenshot(client);
                     lastActionResult = "requested framebuffer capture";
@@ -231,6 +252,94 @@ public final class ParityClientObserver {
             lastActionResult = failure.toString();
         }
         writeActionResult();
+    }
+
+
+    /** Uses Minecraft's item renderer with the production item model in each display context. */
+    private static final class CatalystPreviewScreen extends net.minecraft.client.gui.screens.Screen {
+        private final net.minecraft.world.item.ItemStack[] stacks;
+        private Integer previousSwapInterval;
+        private final String[] labels = { "Exact dungeon", "Structure pool", "Untargeted" };
+        private final net.minecraft.world.item.ItemDisplayContext[] contexts = {
+            net.minecraft.world.item.ItemDisplayContext.GUI,
+            net.minecraft.world.item.ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,
+            net.minecraft.world.item.ItemDisplayContext.GROUND
+        };
+
+        private CatalystPreviewScreen() {
+            super(net.minecraft.network.chat.Component.literal("Catalyst preview validation"));
+            var dungeon = net.minecraft.resources.ResourceLocation.tryParse(
+                System.getProperty("ini.parityPreviewDungeon", "minecraft:igloo"));
+            var pool = net.minecraft.resources.ResourceLocation.tryParse(
+                System.getProperty("ini.parityPreviewPool", "instancednotinfinite:recipe_test_pool"));
+            stacks = new net.minecraft.world.item.ItemStack[] {
+                ClientDungeonCatalog.itemStack(java.util.Objects.requireNonNull(dungeon)),
+                ClientDungeonCatalog.poolItemStack(java.util.Objects.requireNonNull(pool)),
+                new net.minecraft.world.item.ItemStack(
+                    com.cappleapple.instancednotinfinite.content.ModContent.MANIFESTATION_CATALYST.get())
+            };
+        }
+
+        @Override
+        protected void init() {
+            super.init();
+            var interval = com.cappleapple.instancednotinfinite.config.ServerConfig.INSTANCE.poolItemSwapIntervalSeconds;
+            if (previousSwapInterval == null) previousSwapInterval = interval.get();
+            interval.set(3600);
+        }
+
+        @Override
+        public void removed() {
+            if (previousSwapInterval != null) {
+                com.cappleapple.instancednotinfinite.config.ServerConfig.INSTANCE.poolItemSwapIntervalSeconds.set(previousSwapInterval);
+                previousSwapInterval = null;
+            }
+            super.removed();
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+
+        @Override
+        public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            super.render(graphics, mouseX, mouseY, partialTick);
+            graphics.fill(0, 0, width, height, 0xFF182025);
+            graphics.drawCenteredString(font, "Catalyst item appearance", width / 2, 7, 0xFFFFFF);
+            boolean previews = com.cappleapple.instancednotinfinite.config.ClientConfig.dungeonPreviewsEnabled();
+            graphics.drawCenteredString(font, "items.showDungeonPreviews = " + previews, width / 2, 21,
+                previews ? 0xA4E5A2 : 0x79C9FF);
+            for (int column = 0; column < stacks.length; column++) {
+                int centerX = width * (column * 2 + 1) / 6;
+                graphics.drawCenteredString(font, labels[column], centerX, 39, 0xFFFFFF);
+                for (int row = 0; row < contexts.length; row++) {
+                    int centerY = 84 + row * 78;
+                    graphics.fill(centerX - 57, centerY - 28, centerX + 57, centerY + 28, 0xFF28343C);
+                    graphics.flush();
+                    graphics.pose().pushPose();
+                    if (contexts[row] == net.minecraft.world.item.ItemDisplayContext.GUI) {
+                        graphics.pose().translate(centerX - 24, centerY - 24, 100);
+                        graphics.pose().scale(3, 3, 3);
+                        graphics.renderItem(stacks[column], 0, 0);
+                    } else {
+                        graphics.pose().translate(centerX, centerY, 150);
+                        graphics.pose().scale(54, -54, 54);
+                        minecraft.getItemRenderer().renderStatic(stacks[column], contexts[row], 15728880,
+                            net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                            graphics.pose(), graphics.bufferSource(), minecraft.level, 0);
+                    }
+                    graphics.flush();
+                    graphics.pose().popPose();
+                    String caption = switch (contexts[row]) {
+                        case GUI -> "Inventory";
+                        case FIRST_PERSON_RIGHT_HAND -> "Held item";
+                        default -> "Dropped item";
+                    };
+                    graphics.drawCenteredString(font, caption, centerX, centerY + 32, 0xB9C8D0);
+                }
+            }
+        }
     }
 
     private static String reconnect(Minecraft client) {

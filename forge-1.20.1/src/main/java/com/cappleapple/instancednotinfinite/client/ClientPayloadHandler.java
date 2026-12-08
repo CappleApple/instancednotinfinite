@@ -14,6 +14,9 @@ public final class ClientPayloadHandler {
     public static void handle(ManifestationBlocksPayload payload) { ClientManifestationStore.add(payload); }
     public static void handle(ManifestationProgressPayload payload) { ClientManifestationStore.progress(payload); }
     public static void handle(ManifestationRemovePayload payload) { ClientManifestationStore.remove(payload.id()); }
+    public static void handle(com.cappleapple.instancednotinfinite.network.ObjectiveProgressPayload payload) {
+        ObjectiveHudOverlay.update(payload);
+    }
     public static void handle(DungeonCatalogPayload payload) {
         ClientDungeonCatalog.update(payload.worldId(), payload.dungeons(), payload.structurePools());
     }

@@ -29,6 +29,7 @@ public final class ProductionConfigDefaults {
     public static final double PORTAL_CLOSED_SOUND_VOLUME = 0.25D;
     public static final boolean JADE_INTEGRATION = true;
     public static final boolean BUILT_IN_PORTAL_TOOLTIPS = true;
+    public static final boolean SHOW_DUNGEON_PREVIEWS = true;
 
     private ProductionConfigDefaults() {
     }

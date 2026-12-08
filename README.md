@@ -31,6 +31,15 @@ Catalysts can target a specific dungeon or a configured structure pool. JEI and 
 
 The default catalyst can also be used without a fixed target, in which case a dungeon is selected from the configured catalogue.
 
+To show portal visuals instead of dungeon previews on catalyst items, set this in each client's `config/instancednotinfinite-client.toml`:
+
+```toml
+[items]
+showDungeonPreviews = false
+```
+
+The default is `true`. This applies to inventory icons, held items, and dropped items, including structure-pool catalysts. It does not change the dungeon's manifestation animation.
+
 Example for an exact dungeon:
 
 ```mcfunction
@@ -75,6 +84,8 @@ Enabled entry saves the player's current game mode and switches them to Adventur
 ## Completion and cleanup
 
 An instance can be completed through the API, commands, or by throwing the configured completion offering into one of its portals. The default offering is blaze powder.
+
+Datapacks can optionally give a dungeon a shared objective: defeat a configured entity type or return a required number of items to its return portal. Players contribute to the same progress, shown in a small HUD. Objective runs complete when their goal is met instead of accepting the generic completion offering; dungeons without objectives keep their existing behavior. See [Dungeon objectives](docs/OBJECTIVES.md) for definitions and examples.
 
 When an instance is finished, the server unloads it before removing its files. Cleanup is limited to worlds created and marked by this mod rather than deleting arbitrary dimension folders.
 

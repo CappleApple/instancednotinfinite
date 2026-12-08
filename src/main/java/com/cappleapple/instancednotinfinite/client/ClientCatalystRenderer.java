@@ -1,6 +1,7 @@
 package com.cappleapple.instancednotinfinite.client;
 
 import com.cappleapple.instancednotinfinite.InstancedNotInfinite;
+import com.cappleapple.instancednotinfinite.config.ClientConfig;
 import com.cappleapple.instancednotinfinite.config.ServerConfig;
 import com.cappleapple.instancednotinfinite.content.ManifestationTargetComponent;
 import com.cappleapple.instancednotinfinite.content.ModContent;
@@ -34,6 +35,10 @@ public final class ClientCatalystRenderer extends BlockEntityWithoutLevelRendere
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffer, int light, int overlay) {
         ManifestationTargetComponent target = stack.get(ModContent.MANIFESTATION_TARGET.get());
+        if (!ClientConfig.dungeonPreviewsEnabled()) {
+            renderPortalItem(target, pose, buffer);
+            return;
+        }
         if (context != ItemDisplayContext.GUI) {
             renderWorldItem(target, pose, buffer, light, overlay);
             return;

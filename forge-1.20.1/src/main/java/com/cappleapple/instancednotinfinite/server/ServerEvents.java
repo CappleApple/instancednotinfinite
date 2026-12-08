@@ -11,11 +11,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.event.TickEvent;
@@ -36,6 +38,7 @@ public final class ServerEvents {
         gameBus.addListener(ServerEvents::playerChangedDimension);
         gameBus.addListener(ServerEvents::playerRespawned);
         gameBus.addListener(ServerEvents::mobSpawnPositionCheck);
+        gameBus.addListener(EventPriority.LOWEST, true, ServerEvents::livingDrops);
         gameBus.addListener(ServerEvents::serverStopping);
     }
 
@@ -70,7 +73,13 @@ public final class ServerEvents {
         if (event.phase != TickEvent.Phase.END) return;
         DungeonInstanceManager.current().ifPresent(DungeonInstanceManager::tick);
         DungeonManifestationManager.current().ifPresent(DungeonManifestationManager::tick);
+        com.cappleapple.instancednotinfinite.objective.DungeonObjectives.retryCompletion(event.getServer());
         PortalCompletionOffering.tick(event.getServer());
+        com.cappleapple.instancednotinfinite.network.ObjectiveNetwork.sync(event.getServer());
+    }
+
+    private static void livingDrops(LivingDropsEvent event) {
+        com.cappleapple.instancednotinfinite.objective.DungeonObjectives.defeated(event.getEntity(), event.getSource());
     }
 
     private static void playerTick(TickEvent.PlayerTickEvent event) {
@@ -124,6 +133,7 @@ public final class ServerEvents {
     private static void serverStopping(ServerStoppingEvent event) {
         DungeonManifestationManager.current().ifPresent(DungeonManifestationManager::close);
         ManifestationNetwork.clear();
+        com.cappleapple.instancednotinfinite.network.ObjectiveNetwork.clear();
         DungeonInstanceManager.current().ifPresent(DungeonInstanceManager::close);
     }
 }

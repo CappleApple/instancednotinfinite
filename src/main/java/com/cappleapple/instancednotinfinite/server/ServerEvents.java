@@ -11,11 +11,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.MobSpawnType;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -37,6 +39,7 @@ public final class ServerEvents {
         gameBus.addListener(ServerEvents::playerChangedDimension);
         gameBus.addListener(ServerEvents::playerRespawned);
         gameBus.addListener(ServerEvents::mobSpawnPositionCheck);
+        gameBus.addListener(EventPriority.LOWEST, true, ServerEvents::livingDrops);
         gameBus.addListener(ServerEvents::serverStopping);
     }
 
@@ -70,7 +73,15 @@ public final class ServerEvents {
     private static void serverTick(ServerTickEvent.Post event) {
         DungeonInstanceManager.current().ifPresent(DungeonInstanceManager::tick);
         DungeonManifestationManager.current().ifPresent(DungeonManifestationManager::tick);
+        com.cappleapple.instancednotinfinite.objective.DungeonObjectives.retryCompletion(event.getServer());
         PortalCompletionOffering.tick(event.getServer());
+        com.cappleapple.instancednotinfinite.network.ObjectiveNetwork.sync(event.getServer());
+    }
+
+    private static void livingDrops(LivingDropsEvent event) {
+        // Drops are emitted after death is accepted, even with doMobLoot disabled. Cancelling
+        // this event suppresses the drops, not the death, so it must still count.
+        com.cappleapple.instancednotinfinite.objective.DungeonObjectives.defeated(event.getEntity(), event.getSource());
     }
 
     private static void playerTick(PlayerTickEvent.Post event) {
@@ -124,6 +135,7 @@ public final class ServerEvents {
     private static void serverStopping(ServerStoppingEvent event) {
         DungeonManifestationManager.current().ifPresent(DungeonManifestationManager::close);
         ManifestationNetwork.clear();
+        com.cappleapple.instancednotinfinite.network.ObjectiveNetwork.clear();
         DungeonInstanceManager.current().ifPresent(DungeonInstanceManager::close);
     }
 }

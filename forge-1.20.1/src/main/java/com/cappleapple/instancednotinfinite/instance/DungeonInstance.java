@@ -37,6 +37,7 @@ public final class DungeonInstance {
     private String failureReason;
     private GenerationPlan plan;
     private ResolvedPortalColors portalColors;
+    private int objectiveProgress;
 
     public DungeonInstance(
         InstanceId id,
@@ -202,6 +203,18 @@ public final class DungeonInstance {
         return !this.assignedPlayers.isEmpty();
     }
 
+    public int objectiveProgress() {
+        return this.objectiveProgress;
+    }
+
+    /** Returns accepted progress; only active runs with an objective can advance. */
+    public int addObjectiveProgress(int amount) {
+        if (amount <= 0 || this.state != InstanceState.ACTIVE || this.definition.objective() == null) return 0;
+        int accepted = Math.min(amount, this.definition.objective().count() - this.objectiveProgress);
+        this.objectiveProgress += accepted;
+        return accepted;
+    }
+
     CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.putUUID("Id", this.id.value());
@@ -217,6 +230,7 @@ public final class DungeonInstance {
         tag.putLong("VacantSince", this.vacantSinceMillis);
         tag.putLong("CompletedAt", this.completedAtMillis);
         tag.putLong("OpenedAt", this.openedAtMillis);
+        tag.putInt("ObjectiveProgress", this.objectiveProgress);
         CompoundTag lifecycle = new CompoundTag();
         lifecycle.putInt("OpenSeconds", this.lifecycleSettings.openSeconds());
         lifecycle.putInt("PostVisitSeconds", this.lifecycleSettings.postVisitSeconds());
@@ -257,6 +271,8 @@ public final class DungeonInstance {
             instance.stateChangedAtMillis = tag.getLong("StateChangedAt");
             instance.vacantSinceMillis = tag.getLong("VacantSince");
             instance.completedAtMillis = tag.getLong("CompletedAt");
+            instance.objectiveProgress = definition.objective() == null ? 0
+                : Math.max(0, Math.min(tag.getInt("ObjectiveProgress"), definition.objective().count()));
             instance.openedAtMillis = tag.contains("OpenedAt", Tag.TAG_LONG)
                 ? tag.getLong("OpenedAt")
                 : (instance.state == InstanceState.CREATING ? 0L : instance.stateChangedAtMillis);

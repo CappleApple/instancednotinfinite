@@ -92,7 +92,8 @@ public final class DefinitionParser {
                 return new DungeonDefinition(
                     id, format, structure, kind, weight, biomes, height, environment, customEnvironment,
                     terrain, portal, entry, placement, decoration, naturalSpawning, reentry,
-                    root.has("adventureMode") ? bool(root, "adventureMode", false) : null);
+                    root.has("adventureMode") ? bool(root, "adventureMode", false) : null,
+                    parseObjective(id, root));
             } catch (IllegalArgumentException exception) {
                 throw field(id, inferField(exception.getMessage()), exception.getMessage(), exception);
             }
@@ -108,6 +109,21 @@ public final class DefinitionParser {
 
     public static boolean isResourceId(String value) {
         return value != null && RESOURCE_ID.matcher(value).matches();
+    }
+
+    private static ObjectiveDefinition parseObjective(String id, JsonObject root) throws DefinitionException {
+        try {
+            JsonObject value = object(root, "objective", false);
+            if (value == null) return null;
+            return new ObjectiveDefinition(
+                enumValue(value, "type", ObjectiveDefinition.Type.class, null),
+                string(value, "target", true, null), integer(value, "count", false, 1));
+        } catch (DefinitionException exception) {
+            String key = exception.field();
+            throw field(id, key.equals("objective") ? key : "objective." + key, exception.getMessage(), exception);
+        } catch (IllegalArgumentException exception) {
+            throw field(id, inferField(exception.getMessage()), exception.getMessage(), exception);
+        }
     }
 
     private static List<BiomeRule> parseBiomes(String id, JsonElement element) throws DefinitionException {

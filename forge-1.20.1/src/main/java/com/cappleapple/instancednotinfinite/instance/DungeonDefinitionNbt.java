@@ -7,6 +7,7 @@ import com.cappleapple.instancednotinfinite.definition.EntryPoint;
 import com.cappleapple.instancednotinfinite.definition.EnvironmentType;
 import com.cappleapple.instancednotinfinite.definition.HeightContext;
 import com.cappleapple.instancednotinfinite.definition.PlacementMode;
+import com.cappleapple.instancednotinfinite.definition.ObjectiveDefinition;
 import com.cappleapple.instancednotinfinite.definition.ReentryPolicy;
 import com.cappleapple.instancednotinfinite.definition.StructureKind;
 import com.cappleapple.instancednotinfinite.definition.TerrainSettings;
@@ -56,6 +57,13 @@ final class DungeonDefinitionNbt {
         tag.putBoolean("NaturalSpawning", definition.allowNaturalMobSpawning());
         tag.putString("Reentry", definition.reentry().name());
         if (definition.adventureMode() != null) tag.putBoolean("AdventureMode", definition.adventureMode());
+        if (definition.objective() != null) {
+            CompoundTag objective = new CompoundTag();
+            objective.putString("Type", definition.objective().type().name());
+            objective.putString("Target", definition.objective().target());
+            objective.putInt("Count", definition.objective().count());
+            tag.put("Objective", objective);
+        }
         return tag;
     }
 
@@ -88,7 +96,15 @@ final class DungeonDefinitionNbt {
             enumValue(DecorationMode.class, tag.getString("Decoration"), DecorationMode.SAFE),
             tag.getBoolean("NaturalSpawning"),
             enumValue(ReentryPolicy.class, tag.getString("Reentry"), ReentryPolicy.WHILE_ACTIVE),
-            tag.contains("AdventureMode", Tag.TAG_BYTE) ? tag.getBoolean("AdventureMode") : null);
+            tag.contains("AdventureMode", Tag.TAG_BYTE) ? tag.getBoolean("AdventureMode") : null,
+            loadObjective(tag));
+    }
+
+    private static ObjectiveDefinition loadObjective(CompoundTag tag) {
+        if (!tag.contains("Objective", Tag.TAG_COMPOUND)) return null;
+        CompoundTag objective = tag.getCompound("Objective");
+        return new ObjectiveDefinition(ObjectiveDefinition.Type.valueOf(objective.getString("Type")),
+            objective.getString("Target"), objective.getInt("Count"));
     }
 
     private static <E extends Enum<E>> E enumValue(Class<E> type, String name, E fallback) {

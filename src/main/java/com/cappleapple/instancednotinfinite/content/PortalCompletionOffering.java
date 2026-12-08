@@ -31,6 +31,19 @@ public final class PortalCompletionOffering {
                 if (!com.cappleapple.instancednotinfinite.compat.SableCoordinates.available(level, portal.getBlockPos())) continue;
                 Optional<InstanceId> instanceId = completableInstance(server, portal);
                 if (instanceId.isEmpty()) continue;
+                var instance = DungeonInstanceManager.get(server).get(instanceId.get()).orElseThrow();
+                if (instance.definition().objective() != null) {
+                    if (portal.endpoint() == ManifestationPortalBlockEntity.Endpoint.RETURN
+                        && instance.definition().objective().type()
+                            == com.cappleapple.instancednotinfinite.definition.ObjectiveDefinition.Type.RETURN_ITEM) {
+                        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, portal.interactionBounds(),
+                            candidate -> candidate.isAlive() && portal.intersects(candidate.getBoundingBox()))) {
+                            com.cappleapple.instancednotinfinite.objective.DungeonObjectives.offer(server, instance, item);
+                        }
+                    }
+                    // Objective runs cannot be completed by the generic offering, including at the source portal.
+                    continue;
+                }
                 for (ItemEntity item : level.getEntitiesOfClass(
                     ItemEntity.class, portal.interactionBounds(),
                     candidate -> candidate.isAlive()
